@@ -1,0 +1,47 @@
+yaml
+name: Proxy with Tunnel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  proxy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    
+    steps:
+    - name: Install Tools
+      run: |
+        # نصب Squid
+        sudo apt update
+        sudo apt install -y squid
+        
+        # نصب Cloudflared
+        wget https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+        sudo dpkg -i cloudflared-linux-amd64.deb
+        
+    - name: Configure Proxy
+      run: |
+        sudo tee /etc/squid/squid.conf > /dev/null <<EOF
+        http_port 3128
+        acl all src 0.0.0.0/0
+        http_access allow all
+        EOF
+        sudo systemctl restart squid
+        
+    - name: Start Tunnel
+      run: |
+        cloudflared tunnel --url http://localhost:3128 > tunnel.log 2>&1 &
+        sleep 10
+        
+    - name: Show Proxy URL
+      run: |
+        echo "================================"
+        echo "آدرس پروکسی شما:"
+        cat tunnel.log | grep -o 'https://.*\.trycloudflare.com' || echo "در حال آماده‌سازی..."
+        echo "================================"
+        
+    - name: Keep Running
+      run: |
+        echo "پروکسی برای 6 ساعت فعال است..."
+        sleep 6h
